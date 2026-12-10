@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Car Cleaning Check-in</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#6b7480;--line:#dfe3e8;--accent:#1a73e8;--wa:#1faa59;--ok:#1e8e3e;--okbg:#e6f4ea;--warn:#b26a00;--warnbg:#fff4e0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1e2327;--text:#eceff1;--muted:#9aa5b1;--line:#2e353b;--accent:#6ea8fe;--wa:#25b866;--ok:#6fd48a;--okbg:#1b3324;--warn:#f0b35a;--warnbg:#3a2d14;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171a;--card:#1e2327;--text:#eceff1;--muted:#9aa5b1;--line:#2e353b;--accent:#6ea8fe;--wa:#25b866;--ok:#6fd48a;--okbg:#1b3324;--warn:#f0b35a;--warnbg:#3a2d14;color-scheme:dark}
+html{-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:480px;margin:0 auto;padding:14px 14px 28px}
+h1{font-size:19px;margin:0 0 10px}
+button,select,textarea,input[type=tel]{font:inherit;font-size:16px;color:var(--text)}
+button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;min-height:46px;cursor:pointer}
+button.wa{background:var(--wa);border-color:var(--wa);color:#fff;font-weight:600;width:100%}
+button.sms{width:100%;margin-top:8px}
+button:disabled{opacity:.5}
+.wk{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.wk button{padding:10px 0;width:48px;flex:none}
+.wk b{flex:1;text-align:center;font-size:15px}
+label.l{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+select,input[type=tel]{width:100%;min-height:48px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px}
+select{font-weight:600}
+.strip{display:flex;gap:6px;margin:12px 0 4px}
+.strip button{flex:1;padding:6px 0;min-height:52px;font-size:12px;line-height:1.2;border-radius:10px;color:var(--muted)}
+.strip button b{display:block;font-size:15px;margin-top:2px}
+.strip .ok{background:var(--okbg);color:var(--ok);border-color:transparent}
+.strip .miss{background:var(--warnbg);color:var(--warn);border-color:transparent}
+.strip .sel{outline:2px solid var(--accent);outline-offset:1px}
+.strip button:disabled{opacity:.4}
+.note{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.head strong{font-size:17px}
+.badge{font-size:12px;padding:3px 10px;border-radius:99px;background:var(--line);color:var(--muted);white-space:nowrap}
+.badge.ok{background:var(--okbg);color:var(--ok)}
+.badge.miss{background:var(--warnbg);color:var(--warn)}
+.chk label{display:flex;gap:12px;align-items:center;min-height:46px;border-bottom:1px solid var(--line)}
+.chk label:last-child{border-bottom:0}
+.chk input{width:22px;height:22px;flex:none}
+textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical;min-height:64px;margin:8px 0 12px}
+details{margin-top:14px}
+summary{color:var(--muted);font-size:14px;cursor:pointer;min-height:32px}
+#msg{color:var(--warn);font-size:13px;margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>🚗 Car Cleaning Check-in</h1>
+  <div class="wk">
+    <button id="prev" aria-label="Previous week">‹</button>
+    <b id="range"></b>
+    <button id="next" aria-label="Next week">›</button>
+  </div>
+  <label class="l" for="daySel">Select day</label>
+  <select id="daySel"></select>
+  <div class="strip" id="strip"></div>
+  <div class="note" id="pt"></div>
+  <div id="panel"></div>
+  <div id="msg"></div>
+  <details id="setup">
+    <summary>⚙ Owner’s phone number (set once)</summary>
+    <label class="l" for="num">WhatsApp / mobile number with country code</label>
+    <input id="num" type="tel" inputmode="tel" placeholder="e.g. 919876543210">
+    <div class="note" style="margin-top:6px">Check-ins are sent to this number. Saved on this phone only.</div>
+  </details>
+</main>
+<script>
+(function(){
+var TASKS=["Exterior wash","Interior vacuum","Windows & mirrors","Dashboard & seats"];
+var DN=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+var store={};
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+function $(id){return document.getElementById(id)}
+function sow(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-x.getDay());return x}
+function key(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function fmt(d){return d.toLocaleDateString(undefined,{day:"numeric",month:"short"})}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+var todayKey=key(new Date()),weekStart=sow(new Date()),sel=todayKey,drafts={};
+try{store=JSON.parse(ls("posted")||"{}")}catch(e){store={}}
+var qs=new URLSearchParams(location.search),to=(qs.get("to")||ls("num")||"").replace(/\D/g,"");
+if(qs.get("to"))ls("num",to);
+$("num").value=to;
+$("num").onchange=function(){to=this.value.replace(/\D/g,"");ls("num",to);$("msg").textContent=""};
+function dayOf(i){var d=new Date(weekStart);d.setDate(d.getDate()+i);return d}
+function status(k){if(store[k])return"ok";if(k>todayKey)return"future";return k===todayKey?"due":"miss"}
+function inWeek(k){for(var i=0;i<7;i++)if(key(dayOf(i))===k)return true;return false}
+function pickDefault(){
+  if(inWeek(todayKey)){sel=todayKey;return}
+  for(var i=6;i>=0;i--){if(key(dayOf(i))<=todayKey){sel=key(dayOf(i));return}}
+  sel=key(dayOf(0));
+}
+function render(){
+  $("range").textContent=fmt(weekStart)+" – "+fmt(dayOf(6));
+  var s=$("daySel");s.textContent="";var strip=$("strip");strip.textContent="";var done=0;
+  for(var i=0;i<7;i++){
+    var d=dayOf(i),k=key(d),st=status(k);if(st==="ok")done++;
+    var o=el("option",null,DN[i]+", "+fmt(d)+(st==="ok"?"  ✓ sent":st==="miss"?"  (missed)":st==="due"?"  (today)":"  (upcoming)"));
+    o.value=k;o.disabled=(st==="future");if(k===sel)o.selected=true;s.appendChild(o);
+    var b=el("button",st==="ok"||st==="miss"?st:"");
+    b.appendChild(document.createTextNode(DN[i].slice(0,3)));
+    b.appendChild(el("b",null,st==="ok"?"✓":String(d.getDate())));
+    b.disabled=(st==="future");if(k===sel)b.className+=" sel";
+    b.onclick=(function(kk){return function(){sel=kk;render()}})(k);
+    strip.appendChild(b);
+  }
+  $("pt").textContent=done+" of 7 days sent this week";
+  panel();
+}
+function buildMsg(k){
+  var dr=drafts[k],d=new Date(k+"T00:00:00");
+  var done=dr.tasks,not=TASKS.filter(function(t){return done.indexOf(t)<0});
+  var m="🚗 Car cleaning check-in\n"+DN[d.getDay()]+", "+fmt(d)+"\n";
+  m+="✅ Done: "+(done.length?done.join(", "):"none")+"\n";
+  if(not.length)m+="❌ Not done: "+not.join(", ")+"\n";
+  if(dr.notes.trim())m+="📝 Note: "+dr.notes.trim()+"\n";
+  m+="⏰ Sent at "+new Date().toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+  return m;
+}
+function num(){
+  var n=(to||"").replace(/\D/g,"");
+  if(n.length===10)n="91"+n;
+  return n;
+}
+function send(kind){
+  var n=num();
+  if(!n){$("setup").open=true;$("msg").textContent="Enter the owner’s phone number first.";$("num").focus();return}
+  var dr=drafts[sel];
+  if(!dr.tasks.length&&!confirm("No cleaning tasks ticked. Send anyway?"))return;
+  var m=buildMsg(sel);
+  store[sel]={time:Date.now()};ls("posted",JSON.stringify(store));
+  var url=kind==="wa"?"https://wa.me/"+n+"?text="+encodeURIComponent(m):"sms:+"+n+"?&body="+encodeURIComponent(m);
+  window.location.href=url;
+  setTimeout(function(){delete drafts[sel];render()},400);
+}
+function panel(){
+  var p=$("panel");p.textContent="";
+  var st=status(sel),d=new Date(sel+"T00:00:00");
+  var card=el("div","card"),head=el("div","head");
+  head.appendChild(el("strong",null,DN[d.getDay()]+", "+fmt(d)));
+  head.appendChild(el("span","badge "+(st==="ok"?"ok":st==="miss"?"miss":""),st==="ok"?"✓ Sent":st==="miss"?"Missed":"Due today"));
+  card.appendChild(head);
+  if(st==="ok"){
+    var t=new Date(store[sel].time);
+    card.appendChild(el("div","note","Sent at "+t.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})+". Need to resend?"));
+    var r=el("button",null,"Send again");r.style.marginTop="10px";r.style.width="100%";
+    r.onclick=function(){delete store[sel];ls("posted",JSON.stringify(store));render()};card.appendChild(r);
+  }else{
+    var dr=drafts[sel]||(drafts[sel]={tasks:[],notes:""});
+    var g=el("div","chk");
+    TASKS.forEach(function(tk){
+      var l=el("label"),c=document.createElement("input");c.type="checkbox";c.checked=dr.tasks.indexOf(tk)>-1;
+      c.onchange=function(){var i=dr.tasks.indexOf(tk);if(c.checked&&i<0)dr.tasks.push(tk);if(!c.checked&&i>-1)dr.tasks.splice(i,1)};
+      l.appendChild(c);l.appendChild(document.createTextNode(tk));g.appendChild(l);
+    });
+    card.appendChild(g);
+    var ta=document.createElement("textarea");ta.placeholder="Notes (fuel, damage, supplies needed…)";ta.value=dr.notes;
+    ta.oninput=function(){dr.notes=ta.value};card.appendChild(ta);
+    var w=el("button","wa","Send on WhatsApp");w.onclick=function(){send("wa")};card.appendChild(w);
+    var sm=el("button","sms","Send as SMS");sm.onclick=function(){send("sms")};card.appendChild(sm);
+  }
+  p.appendChild(card);
+}
+$("daySel").onchange=function(){sel=this.value;render()};
+$("prev").onclick=function(){weekStart.setDate(weekStart.getDate()-7);pickDefault();render()};
+$("next").onclick=function(){weekStart.setDate(weekStart.getDate()+7);pickDefault();render()};
+if(!to)$("setup").open=true;
+render();
+})();
+</script>
+</body>
+</html>
